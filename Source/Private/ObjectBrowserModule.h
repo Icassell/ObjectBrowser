@@ -3,6 +3,7 @@
 #pragma once
 
 #include "IObjectBrowserModule.h"
+#include "Tools/UAssetEditor.h"
 
 static const FName ObjectBrowserTabName("ObjectBrowser");
 
@@ -23,7 +24,7 @@ public:
 
 	static void ExecuteOpenObjectBrowser()
 	{
-		FGlobalTabmanager::Get()->InvokeTab(ObjectBrowserTabName);
+		FGlobalTabmanager::Get()->TryInvokeTab(FTabId(ObjectBrowserTabName));
 	}
 
 private:

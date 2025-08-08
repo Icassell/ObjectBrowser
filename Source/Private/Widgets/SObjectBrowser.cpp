@@ -1,6 +1,5 @@
 // Copyright 1998-2017 Epic Games, Inc. All Rights Reserved.
 
-#include "ObjectBrowserModule.h"
 #include "SObjectBrowser.h"
 #include "SObjectBrowserTableRow.h"
 #include "PropertyEditorModule.h"
@@ -8,14 +7,14 @@
 #include "EditorFontGlyphs.h"
 
 #include "ClassViewerModule.h"
-#include "SClassPickerDialog.h"
+#include "Kismet2/SClassPickerDialog.h"
 
 #define LOCTEXT_NAMESPACE "SObjectBrowser"
 
 
 /* SObjectBrowser interface
  *****************************************************************************/
-
+UE_DISABLE_OPTIMIZATION
 void SObjectBrowser::Construct( const FArguments& InArgs )
 {
 	FilterClass = AActor::StaticClass();
@@ -28,16 +27,9 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 	// Create a property view
 	FPropertyEditorModule& EditModule = FModuleManager::Get().GetModuleChecked<FPropertyEditorModule>("PropertyEditor");
 
-	FDetailsViewArgs DetailsViewArgs(
-		/*bUpdateFromSelection=*/ false,
-		/*bLockable=*/ false,
-		/*bAllowSearch=*/ true,
-		FDetailsViewArgs::ObjectsUseNameArea,
-		/*bHideSelectionTip=*/ true,
-		/*InNotifyHook=*/ nullptr,
-		/*InSearchInitialKeyFocus=*/ false,
-		/*InViewIdentifier=*/ NAME_None);
-	DetailsViewArgs.DefaultsOnlyVisibility = FDetailsViewArgs::EEditDefaultsOnlyNodeVisibility::Automatic;
+	FDetailsViewArgs DetailsViewArgs;
+	DetailsViewArgs.NameAreaSettings = FDetailsViewArgs::ObjectsUseNameArea;
+	DetailsViewArgs.DefaultsOnlyVisibility = EEditDefaultsOnlyNodeVisibility::Automatic;
 
 	PropertyView = EditModule.CreateDetailView(DetailsViewArgs);
 
@@ -51,7 +43,7 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 		[
 			SNew(SBorder)
 			.Padding(FMargin(3))
-			.BorderImage(FEditorStyle::GetBrush("ToolPanel.GroupBorder"))
+			.BorderImage(FAppStyle::GetBrush("ToolPanel.GroupBorder"))
 			[
 				SNew(SVerticalBox)
 
@@ -84,8 +76,7 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 					.AutoWidth()
 					[
 						SNew(SComboButton)
-						.ComboButtonStyle(FEditorStyle::Get(), "ContentBrowser.Filters.Style")
-						.ForegroundColor(FLinearColor::White)
+						.ComboButtonStyle(FAppStyle::Get(), "SimpleComboButton")
 						.ContentPadding(0)
 						.ToolTipText(LOCTEXT("AddFilterToolTip", "Add a search filter."))
 						.OnGetMenuContent(this, &SObjectBrowser::MakeFilterMenu)
@@ -99,8 +90,7 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 							.AutoWidth()
 							[
 								SNew(STextBlock)
-								.TextStyle(FEditorStyle::Get(), "ContentBrowser.Filters.Text")
-								.Font(FEditorStyle::Get().GetFontStyle("FontAwesome.9"))
+								.Font(FAppStyle::Get().GetFontStyle("FontAwesome.9"))
 								.Text(FEditorFontGlyphs::Filter)
 							]
 
@@ -109,7 +99,6 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 							.Padding(2, 0, 0, 0)
 							[
 								SNew(STextBlock)
-								.TextStyle(FEditorStyle::Get(), "ContentBrowser.Filters.Text")
 								.Text(LOCTEXT("Filters", "Filters"))
 							]
 						]
@@ -125,17 +114,27 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 							.Text(LOCTEXT("CollectGarbage", "Collect Garbage"))
 						]
 					]
+
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					[
+						SNew(SButton)
+						.OnClicked(this, &SObjectBrowser::OnRefresh)
+						[
+							SNew(STextBlock)
+							.Text(LOCTEXT("Refresh Objects View", "Refresh"))
+						]
+					]
 				]
 
 				+ SVerticalBox::Slot()
 				.FillHeight(1.0f)
 				[
 					SNew(SBorder)
-					.BorderImage(FEditorStyle::GetBrush("ToolPanel.GroupBorder"))
+					.BorderImage(FAppStyle::GetBrush("ToolPanel.GroupBorder"))
 					.Padding(FMargin(0.0f, 4.0f))
 					[
 						SAssignNew(ObjectListView, SListView< TSharedPtr<FBrowserObject> >)
-						.ItemHeight(24.0f)
 						.ListItemsSource(&LiveObjects)
 						.SelectionMode(ESelectionMode::Single)
 						.OnGenerateRow(this, &SObjectBrowser::HandleListGenerateRow)
@@ -159,7 +158,7 @@ void SObjectBrowser::Construct( const FArguments& InArgs )
 		[
 			SNew(SBorder)
 			.Padding(FMargin(3))
-			.BorderImage(FEditorStyle::GetBrush("ToolPanel.GroupBorder"))
+			.BorderImage(FAppStyle::GetBrush("ToolPanel.GroupBorder"))
 			[
 				PropertyView.ToSharedRef()
 			]
@@ -216,9 +215,14 @@ void SObjectBrowser::AddBoolFilter(FMenuBuilder& MenuBuilder, FText Text, FText 
 		InToolTip,
 		FSlateIcon(),
 		FUIAction(
-			FExecuteAction::CreateLambda([=]{ *BoolOption = !( *BoolOption ); RefreshList(); }),
+			FExecuteAction::CreateLambda([this, BoolOption]{ 
+				*BoolOption = !(*BoolOption); 
+				RefreshList(); 
+			}),
 			FCanExecuteAction(),
-			FIsActionChecked::CreateLambda([=]{ return *BoolOption; })
+			FIsActionChecked::CreateLambda([this, BoolOption]{ 
+				return *BoolOption; 
+			})
 		),
 		NAME_None,
 		EUserInterfaceActionType::ToggleButton
@@ -232,7 +236,7 @@ void SObjectBrowser::RefreshList()
 
 	LiveObjects.Reset();
 
-	for ( FObjectIterator It; It; ++It )
+	for ( FThreadSafeObjectIterator It; It; ++It )
 	{
 		if ( It->IsTemplate(RF_ClassDefaultObject) )
 		{
@@ -301,6 +305,13 @@ FReply SObjectBrowser::OnCollectGarbage()
 	return FReply::Handled();
 }
 
+FReply SObjectBrowser::OnRefresh()
+{
+	RefreshList();
+	
+	return FReply::Handled();
+}
+
 
 /* SObjectBrowser callbacks
  *****************************************************************************/
@@ -360,5 +371,5 @@ void SObjectBrowser::HandleListSelectionChanged(TSharedPtr<FBrowserObject> InIte
 	
 	PropertyView->SetObjects(Selection);
 }
-
+UE_ENABLE_OPTIMIZATION
 #undef LOCTEXT_NAMESPACE

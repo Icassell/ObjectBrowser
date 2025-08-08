@@ -41,6 +41,8 @@ private:
 
 	FReply OnCollectGarbage();
 
+	FReply OnRefresh();
+
 	void RefreshList();
 
 	FText GetFilterClassText() const;

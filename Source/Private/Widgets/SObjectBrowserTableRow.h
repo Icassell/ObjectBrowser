@@ -3,8 +3,8 @@
 #pragma once
 
 #include "ClassIconFinder.h"
-#include "Toolkits/AssetEditorManager.h"
 #include "CoreMinimal.h"
+#include "AssetViewUtils.h"
 #include "Widgets/SWidget.h"
 #include "Widgets/Views/STableRow.h"
 #include "Widgets/DeclarativeSyntaxSupport.h"
@@ -97,7 +97,7 @@ public:
 	{
 		if ( UObject* LiveObject = BrowserObject->Object.Get() )
 		{
-			FAssetEditorManager::Get().OpenEditorForAsset(LiveObject);
+			AssetViewUtils::OpenEditorForAsset(LiveObject);
 		}
 
 		return FReply::Handled();
